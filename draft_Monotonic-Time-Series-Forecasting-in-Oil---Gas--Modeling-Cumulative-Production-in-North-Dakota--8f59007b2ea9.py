@@ -8,7 +8,6 @@ from tensorflow.keras.layers import LSTM, Dense
 from tensorflow.keras.models import Sequential
 import logging
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import tensorflow_addons as tfa
 
