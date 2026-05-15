@@ -1,3 +1,7 @@
+---
+canonical_link: "https://medium.com/p/8f59007b2ea9"
+---
+
 # Monotonic Time Series Forecasting in Oil & Gas: Modeling Cumulative Production in North Dakota... In oil and gas, well production data follows a fundamental rule:
 cumulative production never decreases. Once oil, gas, or water is...
 
@@ -93,5 +97,3 @@ One approach:
 4.  [Hierarchical modeling allows us to scale from individual wells to field-wide predictions.]
 
 With 45,000 wells, monotonic deep learning models combined with domain constraints offer a powerful way to model oil production.
-
-\ [View original.](https://medium.com/p/8f59007b2ea9)
