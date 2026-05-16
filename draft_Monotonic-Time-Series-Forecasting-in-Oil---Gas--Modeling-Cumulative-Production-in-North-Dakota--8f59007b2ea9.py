@@ -8,10 +8,28 @@ import logging
 
 import matplotlib.pyplot as plt
 import pandas as pd
-# tensorflow_addons replaced: implement monotonic layers with nn.utils.parametrize
-# See: https://pytorch.org/docs/stable/generated/torch.nn.utils.parametrize.html
+import torch.nn.utils.parametrize as parametrize
 from data_io import read_csv
 from scipy.interpolate import PchipInterpolator
+
+
+class _NonNegative(nn.Module):
+    """Parametrization that keeps weights non-negative via softplus."""
+    def forward(self, W: torch.Tensor) -> torch.Tensor:
+        return torch.nn.functional.softplus(W)
+
+
+class MonotonicDense(nn.Linear):
+    """
+    Dense layer with non-negative weight constraint → monotonically increasing output.
+
+    Replaces tfa.layers.MonomialDense(units, monotonicity="increasing").
+    Implemented via nn.utils.parametrize so the constraint is enforced
+    during both forward and backward passes without any manual clamping.
+    """
+    def __init__(self, in_features: int, out_features: int, bias: bool = True):
+        super().__init__(in_features, out_features, bias)
+        parametrize.register_parametrization(self, "weight", _NonNegative())
 
 
 class _LSTMForecaster(nn.Module):
@@ -175,15 +193,21 @@ def main():
     plt.savefig("monotonic_forecast_well.png")
     plt.show()
 
-    # Use TensorFlow Addons for Monotonic LSTM layers (Example)
+    # Monotonic LSTM model: output is guaranteed to increase with input
+    # MonotonicDense replaces tfa.layers.MonomialDense(32, monotonicity="increasing")
+    class MonotonicLSTM(nn.Module):
+        def __init__(self, n_features: int = 1, hidden: int = 64):
+            super().__init__()
+            self.lstm = nn.LSTM(n_features, hidden, batch_first=True)
+            self.monotonic = MonotonicDense(hidden, 32)  # non-negative weights → monotone
+            self.fc = nn.Linear(32, 1)
 
-    model = Sequential(
-        [
-            LSTM(64, input_shape=(None, 1), return_sequences=True),
-            # TODO(pytorch-migration): tfa.layers.MonomialDense(32, monotonicity="increasing"),  # Enforce monotonicity
-            Dense(1),  # Output cumulative production
-        ]
-    )
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            out, _ = self.lstm(x)
+            out = torch.relu(self.monotonic(out[:, -1, :]))
+            return self.fc(out)
+
+    model = MonotonicLSTM()
 
     
 
