@@ -1,6 +1,5 @@
 # Description: Short example for Monotonic Time Series Forecasting in Oil Gas Modeling Cumulative Production in North Dakota.
 
-
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
@@ -12,12 +11,10 @@ import torch.nn.utils.parametrize as parametrize
 from data_io import read_csv
 from scipy.interpolate import PchipInterpolator
 
-
 class _NonNegative(nn.Module):
     """Parametrization that keeps weights non-negative via softplus."""
     def forward(self, W: torch.Tensor) -> torch.Tensor:
         return torch.nn.functional.softplus(W)
-
 
 class MonotonicDense(nn.Linear):
     """
@@ -30,7 +27,6 @@ class MonotonicDense(nn.Linear):
     def __init__(self, in_features: int, out_features: int, bias: bool = True):
         super().__init__(in_features, out_features, bias)
         parametrize.register_parametrization(self, "weight", _NonNegative())
-
 
 class _LSTMForecaster(nn.Module):
     """LSTM forecaster (auto-generated PyTorch replacement for Keras Sequential)."""
@@ -79,61 +75,6 @@ def _train_torch(model: nn.Module, X_train, y_train, *,
                 break
     return model
 
-
-def _predict_torch(model: nn.Module, X_test) -> "np.ndarray":
-    """Replace model.predict()."""
-    model.eval()
-    with torch.no_grad():
-        return model(torch.FloatTensor(X_test)).numpy()
-
-class _LSTMForecaster(nn.Module):
-    """LSTM forecaster (auto-generated PyTorch replacement for Keras Sequential)."""
-    def __init__(self, n_features: int, hidden: int = 64, output_size: int = 1,
-                 n_layers: int = 1, dropout: float = 0.0):
-        super().__init__()
-        self.lstm = nn.LSTM(n_features, hidden, num_layers=n_layers,
-                            batch_first=True, dropout=dropout if n_layers > 1 else 0)
-        self.drop = nn.Dropout(dropout)
-        self.fc = nn.Linear(hidden, output_size)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out, _ = self.lstm(x)
-        return self.fc(self.drop(out[:, -1, :]))
-
-def _train_torch(model: nn.Module, X_train, y_train, *,
-                 epochs: int = 50, batch_size: int = 32,
-                 lr: float = 0.001, validation_split: float = 0.2,
-                 patience: int = 15) -> nn.Module:
-    """Standard training loop replacing  + model.fit()."""
-    X_t = torch.FloatTensor(X_train)
-    y_t = torch.FloatTensor(y_train)
-    if y_t.dim() == 1:
-        y_t = y_t.unsqueeze(1)
-    n_val = max(1, int(len(X_t) * validation_split))
-    X_val, y_val = X_t[-n_val:], y_t[-n_val:]
-    X_tr, y_tr = X_t[:-n_val], y_t[:-n_val]
-    loader = DataLoader(TensorDataset(X_tr, y_tr), batch_size=batch_size, shuffle=True)
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    criterion = nn.MSELoss()
-    best, wait = float("inf"), 0
-    for _ in range(epochs):
-        model.train()
-        for xb, yb in loader:
-            optimizer.zero_grad()
-            criterion(model(xb), yb).backward()
-            optimizer.step()
-        model.eval()
-        with torch.no_grad():
-            val_loss = criterion(model(X_val), y_val).item()
-        if val_loss < best:
-            best, wait = val_loss, 0
-        else:
-            wait += 1
-            if wait >= patience:
-                break
-    return model
-
-
 def _predict_torch(model: nn.Module, X_test) -> "np.ndarray":
     """Replace model.predict()."""
     model.eval()
@@ -146,7 +87,6 @@ def main():
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
-
 
     # Load dataset (replace with actual file path)
     df = read_csv("north_dakota_wells.csv", parse_dates=["Date"])
@@ -166,7 +106,6 @@ def main():
 
     # Fix errors by forward-filling (assuming reporting mistakes)
     df["Cumulative_Oil"] = df.groupby("Well_ID")["Cumulative_Oil"].cummax()
-
 
     # Select a single well for demonstration
     well_id = df["Well_ID"].iloc[0]
