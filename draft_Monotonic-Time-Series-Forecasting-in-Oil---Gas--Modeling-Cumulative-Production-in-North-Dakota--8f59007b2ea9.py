@@ -1,6 +1,7 @@
 import logging
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -13,7 +14,6 @@ from torch.utils.data import DataLoader, TensorDataset
 class MonotonicDense(nn.Linear):
     """
     Dense layer with non-negative weight constraint → monotonically increasing output.
-
     Replaces tfa.layers.MonomialDense(units, monotonicity="increasing").
     Implemented via nn.utils.parametrize so the constraint is enforced
     during both forward and backward passes without any manual clamping.
@@ -121,59 +121,35 @@ def _train_torch(
 
 def plot_results(future_dates, predicted_production, well_data, well_id) -> None:
     plt.figure(figsize=(8, 5))
-
     plt.plot(well_data["Date"], well_data["Cumulative_Oil"], "o-", label="Actual Data")
-
     plt.plot(future_dates, predicted_production, "r--", label="Forecasted (Monotonic)")
-
     plt.xlabel("Date")
-
     plt.ylabel("Cumulative Oil (bbl)")
-
     plt.legend()
-
     plt.title(f"Monotonic Forecast for Well {well_id}")
-
     plt.savefig("monotonic_forecast_well.png")
-
     plt.show()
-
-    model = MonotonicLSTM()
+    MonotonicLSTM()
 
 
 def main() -> None:
     logger = logging.getLogger(__name__)
-
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     )
-
     df = read_csv("north_dakota_wells.csv", parse_dates=["Date"])
-
     df = df.sort_values(by=["Well_ID", "Date"])
-
     df.head()
-
     df["Prev_Production"] = df.groupby("Well_ID")["Cumulative_Oil"].shift(1)
-
     df["Production_Drop"] = df["Cumulative_Oil"] < df["Prev_Production"]
-
     problematic_wells = df[df["Production_Drop"]]["Well_ID"].unique()
-
     logger.info(f"Wells with non-monotonic production: {len(problematic_wells)}")
-
     df["Cumulative_Oil"] = df.groupby("Well_ID")["Cumulative_Oil"].cummax()
-
     well_id = df["Well_ID"].iloc[0]
-
     well_data = df[df["Well_ID"] == well_id]
-
     interp = PchipInterpolator(well_data["Date"].astype(int), well_data["Cumulative_Oil"])
-
     future_dates = pd.date_range(start=well_data["Date"].max(), periods=60, freq="M")
-
     future_x = future_dates.astype(int)
-
     predicted_production = interp(future_x)
     plot_results(future_dates, predicted_production, well_data, well_id)
 
