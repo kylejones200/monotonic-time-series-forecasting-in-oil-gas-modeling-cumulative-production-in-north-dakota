@@ -11,14 +11,7 @@ With a dataset containing about 45,000 unique wells from North Dakota, the chall
 
 Cumulative production curves are inherently non-decreasing. A well starts producing, ramps up, and then enters a decline phase. Production might slow, but cumulative output never drops unless there's a data reporting error.
 
-## About
 
-Place the code for this article in this repository.
-The original article export is saved as `article.md`.
-
-## Files
-
-Add your `.ipynb`, `.py`, `.yaml`, `.js`, `.ts`, or other project files here.
 
 ## Disclaimer
 

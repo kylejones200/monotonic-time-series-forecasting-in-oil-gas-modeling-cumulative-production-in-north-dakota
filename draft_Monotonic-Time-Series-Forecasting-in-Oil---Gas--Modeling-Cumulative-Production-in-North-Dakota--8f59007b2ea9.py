@@ -128,8 +128,7 @@ def plot_results(future_dates, predicted_production, well_data, well_id) -> None
     plt.legend()
     plt.title(f"Monotonic Forecast for Well {well_id}")
     plt.savefig("monotonic_forecast_well.png")
-    plt.show()
-    MonotonicLSTM()
+    plt.close()
 
 
 def main() -> None:
