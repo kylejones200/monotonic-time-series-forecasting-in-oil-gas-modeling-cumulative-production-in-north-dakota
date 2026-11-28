@@ -3,6 +3,8 @@
 Published: draft
 Medium: [https://medium.com/@kyle-t-jones/monotonic-time-series-forecasting-in-oil-gas-modeling-cumulative-production-in-north-dakota-8f59007b2ea9](https://medium.com/@kyle-t-jones/monotonic-time-series-forecasting-in-oil-gas-modeling-cumulative-production-in-north-dakota-8f59007b2ea9)
 
+Data: [North Dakota well-month sample](https://github.com/kylejones200/datasets/tree/main/oil-gas/nd-production-well-sample) in kylejones200/datasets, built from the NDIC monthly production reports.
+
 ## Business context
 
 In oil and gas, well production data follows a fundamental rule: cumulative production never decreases. Once oil, gas, or water is produced, it is never un-produced. This makes cumulative production a monotonic time series, an ideal use case for constrained forecasting methods.

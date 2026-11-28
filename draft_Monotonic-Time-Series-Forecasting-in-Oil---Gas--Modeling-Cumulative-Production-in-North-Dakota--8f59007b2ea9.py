@@ -6,7 +6,6 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.utils.parametrize as parametrize
-from data_io import read_csv
 from scipy.interpolate import PchipInterpolator
 from torch.utils.data import DataLoader, TensorDataset
 
@@ -136,7 +135,11 @@ def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     )
-    df = read_csv("north_dakota_wells.csv", parse_dates=["Date"])
+    # North Dakota well-month sample (kylejones200/datasets, oil-gas/nd-production-well-sample)
+    df = pd.read_parquet(
+        "https://raw.githubusercontent.com/kylejones200/datasets/main/"
+        "oil-gas/nd-production-well-sample/nd_well_sample.parquet"
+    ).rename(columns={"API_WELLNO": "Well_ID", "ReportDate": "Date"})
     df = df.sort_values(by=["Well_ID", "Date"])
     df.head()
     df["Prev_Production"] = df.groupby("Well_ID")["Cumulative_Oil"].shift(1)
