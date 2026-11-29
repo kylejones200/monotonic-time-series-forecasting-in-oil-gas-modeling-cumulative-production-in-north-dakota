@@ -35,3 +35,7 @@ service-account*.json
 .AppleDouble
 # Backup files (may contain secrets)
 *.bak
+
+# Data file written by `python -m monotonic_forecast.article_data` for the article's code
+/north_dakota_wells.csv
+*.csv.partial
