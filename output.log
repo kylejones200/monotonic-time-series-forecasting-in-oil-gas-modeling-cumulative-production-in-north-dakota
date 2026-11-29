@@ -2,12 +2,12 @@ Step 1: load the data
   Rows: 58667  Wells: 500
 Step 2: identify and fix data anomalies
   Wells with non-monotonic production: 0
-Step 3: monotonic spline forecast
+Step 3: monotonic spline, interpolation within the observed range
   Well 33007017040000: 129 months, 2016-01-01 to 2026-09-01
   Last cumulative oil: 24,266 bbl
-  Forecast: 60 dates, 2026-09-30 to 2031-08-31
-  Forecast cumulative oil: 24,419 bbl to -323,340 bbl
-  Forecast non-decreasing: False
+  Interpolation within the observed range: 128 month-end dates, 2016-01-31 to 2026-08-31
+  Interpolated cumulative oil: 697 bbl to 24,261 bbl
+  Within observed range: True  Non-decreasing: True
   Figure: figures/monotonic_forecast_well.png
 Step 4: monotonic LSTM (PyTorch)
   Trainable parameters: 19265

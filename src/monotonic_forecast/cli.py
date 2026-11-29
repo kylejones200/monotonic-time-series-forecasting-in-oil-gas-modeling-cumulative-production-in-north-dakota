@@ -10,6 +10,7 @@ from pathlib import Path
 from monotonic_forecast.config import (
     CUMULATIVE_OIL,
     DATE,
+    EXTRAPOLATION_FIGURE_NAME,
     FIGURE_NAME,
     OUTPUT_LOG,
     REPO_ROOT,
@@ -24,7 +25,14 @@ from monotonic_forecast.data import (
 )
 from monotonic_forecast.lstm import MonotonicLSTM, count_parameters
 from monotonic_forecast.plotting import plot_forecast
-from monotonic_forecast.spline import forecast_well, is_non_decreasing
+from monotonic_forecast.spline import (
+    SplineForecast,
+    find_peak_index,
+    forecast_well,
+    interpolate_well,
+    is_non_decreasing,
+    is_within_observed_range,
+)
 
 LOG_FORMAT = "%(message)s"  # bare report lines, no timestamps, so output.log is reproducible
 DATE_FORMAT = "%Y-%m-%d"  # dates in the report
@@ -56,7 +64,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--horizon-months",
         type=int,
         default=defaults.forecast.horizon_months,
-        help="Number of future month-end dates to forecast.",
+        help="Future month-end dates in the article's extrapolating example.",
+    )
+    parser.add_argument(
+        "--reproduce-article-extrapolation",
+        action="store_true",
+        help="Also run the article's example, which extrapolates the spline past the last "
+        "observation (the extrapolated tail is not monotonic).",
     )
     parser.add_argument(
         "--figures-dir",
@@ -90,7 +104,12 @@ def build_config(args: argparse.Namespace) -> RunConfig:
             defaults.forecast, well_index=args.well_index, horizon_months=args.horizon_months
         ),
         lstm=defaults.lstm,
-        output=replace(defaults.output, figures_dir=args.figures_dir, show=args.show),
+        output=replace(
+            defaults.output,
+            figures_dir=args.figures_dir,
+            show=args.show,
+            reproduce_article_extrapolation=args.reproduce_article_extrapolation,
+        ),
     )
 
 
@@ -128,51 +147,105 @@ def run_analysis(config: RunConfig) -> dict[str, float | int | str | bool]:
     logger.info("Step 2: identify and fix data anomalies")
     logger.info("  Wells with non-monotonic production: %d", len(problematic))
 
-    forecast = forecast_well(df, config.forecast)
-    history = forecast.history
+    spline = interpolate_well(df, config.forecast)
+    history = spline.history
     last_actual = float(history[CUMULATIVE_OIL].iloc[-1])
-    monotone = is_non_decreasing(forecast.predicted)
-    figure = plot_forecast(
-        forecast, config.output.figures_dir / FIGURE_NAME, show=config.output.show
-    )
-    logger.info("Step 3: monotonic spline forecast")
+    monotone = is_non_decreasing(spline.predicted)
+    within_range = is_within_observed_range(spline)
+    figure = plot_forecast(spline, config.output.figures_dir / FIGURE_NAME, show=config.output.show)
+    logger.info("Step 3: monotonic spline, interpolation within the observed range")
     logger.info(
         "  Well %s: %d months, %s to %s",
-        forecast.well_id,
+        spline.well_id,
         len(history),
         history[DATE].min().strftime(DATE_FORMAT),
         history[DATE].max().strftime(DATE_FORMAT),
     )
     logger.info("  Last cumulative oil: %s bbl", format(last_actual, BBL_FORMAT))
     logger.info(
-        "  Forecast: %d dates, %s to %s",
-        len(forecast.future_dates),
-        forecast.future_dates[0].strftime(DATE_FORMAT),
-        forecast.future_dates[-1].strftime(DATE_FORMAT),
+        "  Interpolation within the observed range: %d month-end dates, %s to %s",
+        len(spline.dates),
+        spline.dates[0].strftime(DATE_FORMAT),
+        spline.dates[-1].strftime(DATE_FORMAT),
     )
     logger.info(
-        "  Forecast cumulative oil: %s bbl to %s bbl",
-        format(forecast.predicted[0], BBL_FORMAT),
-        format(forecast.predicted[-1], BBL_FORMAT),
+        "  Interpolated cumulative oil: %s bbl to %s bbl",
+        format(spline.predicted[0], BBL_FORMAT),
+        format(spline.predicted[-1], BBL_FORMAT),
     )
-    logger.info("  Forecast non-decreasing: %s", monotone)
+    logger.info("  Within observed range: %s  Non-decreasing: %s", within_range, monotone)
     logger.info("  Figure: %s", describe_path(figure))
+    results: dict[str, float | int | str | bool] = {
+        "rows": len(df),
+        "wells": int(df[WELL_ID].nunique()),
+        "problematic_wells": len(problematic),
+        "well_id": spline.well_id,
+        "last_cumulative_oil_bbl": last_actual,
+        "interpolated_first_bbl": float(spline.predicted[0]),
+        "interpolated_last_bbl": float(spline.predicted[-1]),
+        "interpolation_within_range": within_range,
+        "interpolation_non_decreasing": monotone,
+    }
+
+    if config.output.reproduce_article_extrapolation:
+        extrapolation = forecast_well(df, config.forecast)
+        figure = plot_forecast(
+            extrapolation,
+            config.output.figures_dir / EXTRAPOLATION_FIGURE_NAME,
+            show=config.output.show,
+        )
+        results.update(report_extrapolation(extrapolation))
+        logger.info("  Figure: %s", describe_path(figure))
 
     model = MonotonicLSTM(config.lstm)
     n_params = count_parameters(model)
     logger.info("Step 4: monotonic LSTM (PyTorch)")
     logger.info("  Trainable parameters: %d", n_params)
 
+    results["lstm_parameters"] = n_params
+    return results
+
+
+def report_extrapolation(extrapolation: SplineForecast) -> dict[str, float | bool]:
+    """Log the article's extrapolating example and how its tail departs from monotonic.
+
+    Args:
+        extrapolation: Output of ``spline.forecast_well``.
+
+    Returns:
+        Extrapolated first, peak and last values (bbl) and the monotonic check.
+    """
+    values = extrapolation.predicted
+    dates = extrapolation.dates
+    peak = find_peak_index(values)
+    monotone = is_non_decreasing(values)
+    logger.info("Step 3 (article reproduction): PCHIP extrapolated past the last observation")
+    logger.info(
+        "  Extrapolation: %d dates, %s to %s",
+        len(dates),
+        dates[0].strftime(DATE_FORMAT),
+        dates[-1].strftime(DATE_FORMAT),
+    )
+    logger.info(
+        "  Extrapolated cumulative oil: %s bbl to %s bbl",
+        format(values[0], BBL_FORMAT),
+        format(values[-1], BBL_FORMAT),
+    )
+    logger.info(
+        "  Peak: %s bbl on %s, then falls %s bbl by %s",
+        format(values[peak], BBL_FORMAT),
+        dates[peak].strftime(DATE_FORMAT),
+        format(values[peak] - values[-1], BBL_FORMAT),
+        dates[-1].strftime(DATE_FORMAT),
+    )
+    logger.info("  Extrapolated tail non-decreasing: %s", monotone)
+    if not monotone:
+        logger.info("  The extrapolated tail is not monotonic: cumulative oil decreases.")
     return {
-        "rows": len(df),
-        "wells": int(df[WELL_ID].nunique()),
-        "problematic_wells": len(problematic),
-        "well_id": forecast.well_id,
-        "last_cumulative_oil_bbl": last_actual,
-        "forecast_first_bbl": float(forecast.predicted[0]),
-        "forecast_last_bbl": float(forecast.predicted[-1]),
-        "forecast_non_decreasing": monotone,
-        "lstm_parameters": n_params,
+        "extrapolated_first_bbl": float(values[0]),
+        "extrapolated_peak_bbl": float(values[peak]),
+        "extrapolated_last_bbl": float(values[-1]),
+        "extrapolation_non_decreasing": monotone,
     }
 
 
