@@ -35,6 +35,21 @@ uv run python -m monotonic_forecast --reproduce-article-extrapolation
 adds the article's extrapolating example: it logs the extrapolated values and writes
 `figures/monotonic_forecast_well_article_extrapolation.png`.
 
+### Run the article's code as published
+
+The post's Step 1 reads `north_dakota_wells.csv` from the working directory. Write it at the
+repo root from the same well sample (SHA-256 checked; columns `Well_ID`, `Date`,
+`Cumulative_Oil`, one row per well-month; the file is git-ignored):
+
+```bash
+uv run python -m monotonic_forecast.article_data
+```
+
+Then paste the post's Step 1 and Step 2 blocks into `uv run python` from the repo root; the
+line `df = pd.read_csv("north_dakota_wells.csv", parse_dates=["Date"])` reads that file.
+Step 3's block passes `freq="M"` to `pd.date_range`; pandas 3 (the locked version) accepts
+only `"ME"` for month end, which is what `spline.build_future_dates` uses.
+
 Tests and lint (offline, synthetic wells):
 
 ```bash
