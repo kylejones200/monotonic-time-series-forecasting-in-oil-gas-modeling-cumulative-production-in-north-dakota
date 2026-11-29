@@ -1,7 +1,8 @@
 """Run settings and fixed facts for the monotonic cumulative-production forecast.
 
-Every default is the value used in the article's code, so ``python -m monotonic_forecast``
-reproduces the article. Units: oil in barrels (bbl), time in calendar months.
+Defaults are the values used in the article's code. The default run evaluates the spline
+within the observed range; ``--reproduce-article-extrapolation`` adds the article's
+extrapolating example. Units: oil in barrels (bbl), time in calendar months.
 """
 
 from dataclasses import dataclass, field
@@ -28,16 +29,19 @@ PREV_PRODUCTION = "Prev_Production"  # previous month's cumulative oil, bbl
 PRODUCTION_DROP = "Production_Drop"  # True where cumulative oil fell month over month
 
 FIGURE_NAME = "monotonic_forecast_well.png"  # file name used in the article's savefig call
+# Figure of the article's extrapolating example (only with --reproduce-article-extrapolation).
+EXTRAPOLATION_FIGURE_NAME = "monotonic_forecast_well_article_extrapolation.png"
 
 
 @dataclass(frozen=True)
 class ForecastConfig:
-    """Settings for the single-well monotonic spline forecast (Step 3).
+    """Settings for the single-well monotonic spline (Step 3).
 
     Attributes:
-        well_index: Row position (after sorting by well and date) whose well is forecast;
+        well_index: Row position (after sorting by well and date) whose well is used;
             the article uses the first row, ``df["Well_ID"].iloc[0]``.
-        horizon_months: Number of future month-end dates to predict.
+        horizon_months: Number of future month-end dates in the article's extrapolating
+            example (used only by the reproduction option).
         frequency: pandas offset alias for the future dates; ``"ME"`` is month end
             (the alias spelled ``"M"`` before pandas 2.2).
     """
@@ -69,10 +73,13 @@ class OutputConfig:
     Attributes:
         figures_dir: Directory for saved figures.
         show: Display figures after saving them.
+        reproduce_article_extrapolation: Also run the article's example, which extrapolates
+            the spline past the last observation.
     """
 
     figures_dir: Path = FIGURES_DIR
     show: bool = False
+    reproduce_article_extrapolation: bool = False
 
 
 @dataclass(frozen=True)
